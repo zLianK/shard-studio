@@ -16,7 +16,7 @@ const KEY_SEED: u64 = 42;
 /// Seed of the random text.
 const TEXT_SEED: u64 = KEY_SEED + 1;
 /// The size, in bytes, of the text of every data object.
-const TEXT_SIZE: usize = 256;
+const TEXT_SIZE: usize = 200;
 
 /// A data object that represents a single unit of data in the system.
 #[derive(Debug, Clone, Serialize, Deserialize)]
