@@ -4,6 +4,7 @@ import StagePanel, { type PanelOrigin } from './StagePanel'
 
 const strategies: DropdownOption<ShardStrategy>[] = [
   { value: 'hash', label: 'Hash', description: 'The hash of the key picks the shard.' },
+  { value: 'consistent_hash', label: 'Consistent Hash', description: 'A hash ring with virtual nodes picks the shard.' },
 ]
 
 type ShardPanelProps = {

@@ -1,13 +1,8 @@
 use crate::{
     error::{AppError, AppResult},
-    sharding::strategy::ShardingStrategy,
+    sharding::{murmur3, strategy::ShardingStrategy},
 };
 use error_stack::bail;
-
-/// FNV-1a 64-bit offset basis.
-const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
-/// FNV-1a 64-bit prime.
-const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 
 /// A sharding strategy that hashes the row key and
 /// maps the hash to a shard with a modulo.
@@ -29,15 +24,8 @@ impl HashStrategy {
 
 impl ShardingStrategy for HashStrategy {
     fn shard_for(&self, key: u64) -> usize {
-        (fnv1a(key) % self.shard_count) as usize
+        (murmur3(key, 0) % self.shard_count) as usize
     }
-}
-
-/// Hashes the bytes of the key with FNV-1a.
-fn fnv1a(key: u64) -> u64 {
-    key.to_le_bytes().iter().fold(FNV_OFFSET, |hash, byte| {
-        (hash ^ u64::from(*byte)).wrapping_mul(FNV_PRIME)
-    })
 }
 
 #[cfg(test)]
