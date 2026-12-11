@@ -14,9 +14,6 @@ use crate::{
 use std::{sync::Arc, time::Instant};
 use tracing::info;
 
-/// A constant seed value for reproducibility.
-const SEED: u64 = 42;
-
 /// Service responsible for handling seeding operations.
 #[derive(Debug, Clone)]
 pub struct SeedService {
@@ -60,7 +57,7 @@ async fn data_seeding(repository: &PostgresRepository, request: &SeedRequest) ->
         Distribution::Hotspot => Box::new(HotspotStrategy::new(k)?),
     };
 
-    let mut generator = DataGenerator::new(strategy, SEED);
+    let mut generator = DataGenerator::new(strategy);
     let mut load = repository.bulk_load().await?;
     for _ in 0..n {
         load.add(generator.generate()).await?;

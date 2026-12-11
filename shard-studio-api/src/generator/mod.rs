@@ -1,5 +1,8 @@
 use crate::generator::strategy::DistributionStrategy;
-use rand::{SeedableRng, rngs::StdRng};
+use rand::{
+    Rng, SeedableRng,
+    rngs::{SmallRng, StdRng},
+};
 use serde::{Deserialize, Serialize};
 
 pub mod hotspot;
@@ -7,8 +10,13 @@ pub mod strategy;
 pub mod uniform;
 pub mod zipfian;
 
+/// Seed of the random keys.
+const KEY_SEED: u64 = 42;
+
+/// Seed of the random text.
+const TEXT_SEED: u64 = KEY_SEED + 1;
 /// The size, in bytes, of the text of every data object.
-pub const TEXT_SIZE: usize = 256;
+const TEXT_SIZE: usize = 200;
 
 /// A data object that represents a single unit of data in the system.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -35,29 +43,36 @@ impl DataObject {
 /// to generate data objects.
 pub struct DataGenerator<T: DistributionStrategy> {
     strategy: T,
-    rng: StdRng,
-    text: String,
+    key_rng: StdRng,
+    text_rng: SmallRng,
 }
 
 impl<T: DistributionStrategy> DataGenerator<T> {
-    pub fn new(strategy: T, seed: u64) -> Self {
-        let rng = StdRng::seed_from_u64(seed);
-        let text = "a".repeat(TEXT_SIZE);
+    pub fn new(strategy: T) -> Self {
+        let key_rng = StdRng::seed_from_u64(KEY_SEED);
+        let text_rng = SmallRng::seed_from_u64(TEXT_SEED);
         Self {
             strategy,
-            rng,
-            text,
+            key_rng,
+            text_rng,
         }
     }
 
     /// Generates a data object using the distribution strategy.
-    /// The text is always the same, [`TEXT_SIZE`] bytes long.
     pub fn generate(&mut self) -> DataObject {
-        let id = self.strategy.next(&mut self.rng);
-        DataObject {
-            id,
-            text: self.text.clone(),
-        }
+        let id = self.strategy.next(&mut self.key_rng);
+        let text = self.random_text();
+        DataObject { id, text }
+    }
+
+    /// Draws all the bytes of the text at once
+    fn random_text(&mut self) -> String {
+        let mut bytes = [0; TEXT_SIZE];
+        self.text_rng.fill_bytes(&mut bytes);
+        bytes
+            .iter()
+            .map(|byte| char::from(b'a' + byte % 26))
+            .collect()
     }
 }
 
@@ -79,7 +94,7 @@ pub mod test {
         let number_of_elements = 1000;
 
         let strategy = ZipfianStrategy::new(number_of_elements).unwrap();
-        let mut generator = DataGenerator::new(strategy, 42);
+        let mut generator = DataGenerator::new(strategy);
 
         for _ in 0..number_of_elements {
             let data = generator.generate();
@@ -93,7 +108,7 @@ pub mod test {
         let number_of_elements = 1000;
 
         let strategy = UniformStrategy::new(number_of_elements).unwrap();
-        let mut generator = DataGenerator::new(strategy, 42);
+        let mut generator = DataGenerator::new(strategy);
 
         for _ in 0..number_of_elements {
             let data = generator.generate();
@@ -108,7 +123,7 @@ pub mod test {
         let k = 1000;
 
         let strategy = HotspotStrategy::new(k).unwrap();
-        let mut generator = DataGenerator::new(strategy, 42);
+        let mut generator = DataGenerator::new(strategy);
 
         let mut hot = 0;
         for _ in 0..number_of_elements {
@@ -124,21 +139,35 @@ pub mod test {
     }
 
     #[test]
-    fn same_seed_generates_the_same_keys() {
-        let keys = |seed| {
+    fn every_generator_generates_the_same_data() {
+        let data = || {
             let strategy = ZipfianStrategy::new(100).unwrap();
-            let mut generator = DataGenerator::new(strategy, seed);
-            (0..50).map(|_| generator.generate().id).collect::<Vec<_>>()
+            let mut generator = DataGenerator::new(strategy);
+            (0..50)
+                .map(|_| generator.generate())
+                .map(|object| (object.id, object.text))
+                .collect::<Vec<_>>()
         };
 
-        assert_eq!(keys(42), keys(42));
-        assert_ne!(keys(42), keys(43));
+        assert_eq!(data(), data());
+    }
+
+    #[test]
+    fn text_is_random_and_safe_for_copy() {
+        let strategy = UniformStrategy::new(100).unwrap();
+        let mut generator = DataGenerator::new(strategy);
+
+        let first = generator.generate().text;
+        let second = generator.generate().text;
+
+        assert_ne!(first, second);
+        assert!(first.bytes().all(|byte| byte.is_ascii_lowercase()));
     }
 
     #[test]
     fn zipfian_concentrates_rows_on_the_first_keys() {
         let strategy = ZipfianStrategy::new(1000).unwrap();
-        let mut generator = DataGenerator::new(strategy, 42);
+        let mut generator = DataGenerator::new(strategy);
 
         let mut first = 0;
         let mut last = 0;
