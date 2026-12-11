@@ -7,6 +7,9 @@ pub mod strategy;
 pub mod uniform;
 pub mod zipfian;
 
+/// Seed of the random keys.
+const KEY_SEED: u64 = 42;
+
 /// The size, in bytes, of the text of every data object.
 pub const TEXT_SIZE: usize = 256;
 
@@ -35,17 +38,17 @@ impl DataObject {
 /// to generate data objects.
 pub struct DataGenerator<T: DistributionStrategy> {
     strategy: T,
-    rng: StdRng,
+    key_rng: StdRng,
     text: String,
 }
 
 impl<T: DistributionStrategy> DataGenerator<T> {
-    pub fn new(strategy: T, seed: u64) -> Self {
-        let rng = StdRng::seed_from_u64(seed);
+    pub fn new(strategy: T) -> Self {
+        let key_rng = StdRng::seed_from_u64(KEY_SEED);
         let text = "a".repeat(TEXT_SIZE);
         Self {
             strategy,
-            rng,
+            key_rng,
             text,
         }
     }
@@ -53,7 +56,7 @@ impl<T: DistributionStrategy> DataGenerator<T> {
     /// Generates a data object using the distribution strategy.
     /// The text is always the same, [`TEXT_SIZE`] bytes long.
     pub fn generate(&mut self) -> DataObject {
-        let id = self.strategy.next(&mut self.rng);
+        let id = self.strategy.next(&mut self.key_rng);
         DataObject {
             id,
             text: self.text.clone(),
@@ -79,7 +82,7 @@ pub mod test {
         let number_of_elements = 1000;
 
         let strategy = ZipfianStrategy::new(number_of_elements).unwrap();
-        let mut generator = DataGenerator::new(strategy, 42);
+        let mut generator = DataGenerator::new(strategy);
 
         for _ in 0..number_of_elements {
             let data = generator.generate();
@@ -93,7 +96,7 @@ pub mod test {
         let number_of_elements = 1000;
 
         let strategy = UniformStrategy::new(number_of_elements).unwrap();
-        let mut generator = DataGenerator::new(strategy, 42);
+        let mut generator = DataGenerator::new(strategy);
 
         for _ in 0..number_of_elements {
             let data = generator.generate();
@@ -108,7 +111,7 @@ pub mod test {
         let k = 1000;
 
         let strategy = HotspotStrategy::new(k).unwrap();
-        let mut generator = DataGenerator::new(strategy, 42);
+        let mut generator = DataGenerator::new(strategy);
 
         let mut hot = 0;
         for _ in 0..number_of_elements {
@@ -124,21 +127,20 @@ pub mod test {
     }
 
     #[test]
-    fn same_seed_generates_the_same_keys() {
-        let keys = |seed| {
+    fn every_generator_generates_the_same_keys() {
+        let keys = || {
             let strategy = ZipfianStrategy::new(100).unwrap();
-            let mut generator = DataGenerator::new(strategy, seed);
+            let mut generator = DataGenerator::new(strategy);
             (0..50).map(|_| generator.generate().id).collect::<Vec<_>>()
         };
 
-        assert_eq!(keys(42), keys(42));
-        assert_ne!(keys(42), keys(43));
+        assert_eq!(keys(), keys());
     }
 
     #[test]
     fn zipfian_concentrates_rows_on_the_first_keys() {
         let strategy = ZipfianStrategy::new(1000).unwrap();
-        let mut generator = DataGenerator::new(strategy, 42);
+        let mut generator = DataGenerator::new(strategy);
 
         let mut first = 0;
         let mut last = 0;
