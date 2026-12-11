@@ -1,7 +1,7 @@
 import { post } from './api'
 import { showError } from './ErrorToast'
 
-export type ShardStrategy = 'hash'
+export type ShardStrategy = 'hash' | 'consistent_hash'
 
 /** Limits of the number of shards accepted by the API. */
 export const MIN_SHARDS = 2

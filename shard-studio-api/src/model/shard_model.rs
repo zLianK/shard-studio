@@ -2,9 +2,11 @@ use serde::{Deserialize, Serialize};
 
 /// The strategy used to decide which shard each row is written to.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
-#[serde(rename_all(serialize = "UPPERCASE", deserialize = "lowercase"))]
 pub enum ShardingAlgorithm {
+    #[serde(rename(serialize = "HASH", deserialize = "hash"))]
     Hash,
+    #[serde(rename(serialize = "CONSISTENT_HASH", deserialize = "consistent_hash"))]
+    ConsistentHash,
 }
 
 /// Parameters for sharding.
@@ -21,17 +23,33 @@ mod tests {
     use super::*;
 
     #[test]
-    fn request_is_deserialized() {
-        let request: ShardRequest =
-            serde_json::from_str(r#"{"strategy":"hash","shards":3}"#).unwrap();
+    fn hash_is_deserialized() {
+        let json = r#"{"strategy":"hash","shards":3}"#;
+        let request: ShardRequest = serde_json::from_str(json).unwrap();
         assert!(matches!(request.strategy, ShardingAlgorithm::Hash));
         assert_eq!(request.shards, 3);
     }
 
     #[test]
-    fn strategy_is_serialized_in_uppercase() {
+    fn hash_is_serialized_in_uppercase() {
         let json = serde_json::to_string(&ShardingAlgorithm::Hash).unwrap();
         assert_eq!(json, r#""HASH""#);
+    }
+
+    #[test]
+    fn consistent_hash_is_deserialized() {
+        let json = r#"{"strategy":"consistent_hash","shards":3}"#;
+        let request: ShardRequest = serde_json::from_str(json).unwrap();
+        assert!(matches!(
+            request.strategy,
+            ShardingAlgorithm::ConsistentHash
+        ));
+    }
+
+    #[test]
+    fn consistent_hash_is_serialized_in_uppercase() {
+        let json = serde_json::to_string(&ShardingAlgorithm::ConsistentHash).unwrap();
+        assert_eq!(json, r#""CONSISTENT_HASH""#);
     }
 
     #[test]

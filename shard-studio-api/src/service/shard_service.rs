@@ -6,7 +6,9 @@ use crate::{
     },
     repository::postgres::PostgresRepository,
     service::{cluster_service::ClusterService, report_service::ReportService},
-    sharding::{hash::HashStrategy, strategy::ShardingStrategy},
+    sharding::{
+        consistent_hash::ConsistentHashStrategy, hash::HashStrategy, strategy::ShardingStrategy,
+    },
 };
 use error_stack::bail;
 use std::{sync::Arc, time::Instant};
@@ -105,6 +107,7 @@ fn build_strategy(request: &ShardRequest) -> AppResult<Box<dyn ShardingStrategy>
 
     Ok(match request.strategy {
         ShardingAlgorithm::Hash => Box::new(HashStrategy::new(request.shards)?),
+        ShardingAlgorithm::ConsistentHash => Box::new(ConsistentHashStrategy::new(request.shards)?),
     })
 }
 
