@@ -23,7 +23,7 @@ fn main_name_prefix() -> String {
 }
 
 /// Returns the prefix shared by the names of the shard containers.
-fn shard_name_prefix() -> String {
+pub fn shard_name_prefix() -> String {
     format!("{CONTAINER_NAME_PREFIX}-shard-")
 }
 

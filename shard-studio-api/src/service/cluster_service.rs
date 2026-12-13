@@ -3,7 +3,9 @@ use crate::{
         create_and_start_container,
         postgres::PostgresContainer,
         remove_containers_with_prefix,
-        utils::{container_name_main, container_name_shard, database_name_prefixes},
+        utils::{
+            container_name_main, container_name_shard, database_name_prefixes, shard_name_prefix,
+        },
     },
     error::{AppError, AppResult},
     model::seed_model::Distribution,
@@ -83,15 +85,29 @@ impl ClusterService {
     /// removes the database containers.
     pub async fn reset(&self) -> AppResult<()> {
         let mut cluster = self.cluster.lock().await;
-        let main = cluster.main.take();
-        let shards = std::mem::take(&mut cluster.shards);
-        for repository in main.iter().chain(shards.iter()) {
-            repository.close().await;
+        if let Some(main) = cluster.main.take() {
+            main.close().await;
         }
+        close_shards(&mut cluster).await;
         for prefix in database_name_prefixes() {
             remove_containers_with_prefix(&prefix).await?;
         }
         Ok(())
+    }
+
+    /// Closes the connections to the shards, forgets them and
+    /// removes their containers.
+    pub async fn reset_shards(&self) -> AppResult<()> {
+        let mut cluster = self.cluster.lock().await;
+        close_shards(&mut cluster).await;
+        remove_containers_with_prefix(&shard_name_prefix()).await
+    }
+}
+
+/// Closes the connections to the shards and forgets them.
+async fn close_shards(cluster: &mut Cluster) {
+    for shard in std::mem::take(&mut cluster.shards) {
+        shard.close().await;
     }
 }
 

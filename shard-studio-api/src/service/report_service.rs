@@ -55,6 +55,11 @@ impl ReportService {
     pub async fn reset(&self) {
         *self.current.lock().await = Report::new();
     }
+
+    /// Discards the sharding stage of the current report, keeping the seeding.
+    pub async fn reset_sharding(&self) {
+        self.current.lock().await.sharding = None;
+    }
 }
 
 /// Writes the report to `reports/<name>.json`.
@@ -146,6 +151,27 @@ mod tests {
         let current = service.current().await;
         assert!(current.seeding.is_none());
         assert!(current.sharding.is_none());
+    }
+
+    #[tokio::test]
+    async fn reset_sharding_keeps_the_seeding() {
+        let service = ReportService::new();
+        service.set_seeding(seeding()).await;
+        service
+            .set_sharding(ShardingReport {
+                strategy: ShardingAlgorithm::Hash,
+                shards: 4,
+                duration_secs: 1.0,
+            })
+            .await;
+        let name = service.current().await.name;
+
+        service.reset_sharding().await;
+
+        let current = service.current().await;
+        assert!(current.seeding.is_some());
+        assert!(current.sharding.is_none());
+        assert_eq!(current.name, name);
     }
 
     #[test]

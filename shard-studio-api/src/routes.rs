@@ -1,7 +1,7 @@
 use crate::{
     controller::{
         report_controller::{get_report, save_report},
-        reset_controller::reset,
+        reset_controller::{reset, reset_sharding},
         seed_controller::seed,
         shard_controller::shard,
     },
@@ -18,5 +18,6 @@ pub fn app_routes() -> Router<AppState> {
         .route("/seed", post(seed))
         .route("/shard", post(shard))
         .route("/reset", post(reset))
+        .route("/reset/sharding", post(reset_sharding))
         .route("/report", get(get_report).post(save_report))
 }

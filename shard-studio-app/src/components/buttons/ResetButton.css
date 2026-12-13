@@ -18,7 +18,7 @@
 
 .reset-button:hover:not(:disabled) .reset-button__label,
 .reset-button:focus-visible .reset-button__label {
-  max-width: 5rem;
+  max-width: 10rem;
   margin-left: 0.5rem;
   opacity: 1;
 }
