@@ -26,10 +26,9 @@ impl ResetService {
         self.cluster_service.reset().await
     }
 
-    /// Resets only the sharding, keeping the main database and the seeding
-    /// of the report to be reused by the next experiment.
-    pub async fn reset_sharding(&self) -> AppResult<()> {
-        self.report_service.reset_sharding().await;
+    /// Removes only the shards, keeping the main database to be
+    /// reused by the next repetition of the experiment.
+    pub async fn reset_shards(&self) -> AppResult<()> {
         self.cluster_service.reset_shards().await
     }
 }

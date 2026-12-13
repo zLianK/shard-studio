@@ -1,5 +1,5 @@
 /*
- * Shared base for the bordered, icon-sized buttons (ResetButton, ThemeButton, BackButton).
+ * Shared base for the bordered, icon-sized buttons (ThemeButton).
  * Set --icon-button-bg on the button to change its background.
  */
 .icon-button {

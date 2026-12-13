@@ -34,16 +34,15 @@ impl ReportService {
         self.current.lock().await.sharding = Some(sharding);
     }
 
-    /// Writes the current report to disk and returns its name.
-    pub async fn save_current(&self) -> AppResult<String> {
+    /// Writes the current report to disk.
+    pub async fn save_current(&self) -> AppResult<()> {
         let report = self.current.lock().await;
         if report.seeding.is_none() {
             bail!(AppError::NoCurrentReport);
         }
-
         save(&report).await?;
         info!("Saved report `{}`", report.name);
-        Ok(report.name.clone())
+        Ok(())
     }
 
     /// Returns a copy of the current report.
@@ -56,9 +55,14 @@ impl ReportService {
         *self.current.lock().await = Report::new();
     }
 
-    /// Discards the sharding stage of the current report, keeping the seeding.
-    pub async fn reset_sharding(&self) {
-        self.current.lock().await.sharding = None;
+    /// Starts the report of a repetition of the experiment.
+    pub async fn start_run(&self, base_name: &str, run: u32) {
+        let mut current = self.current.lock().await;
+        *current = Report {
+            name: format!("{base_name}-run-{run}"),
+            seeding: current.seeding.take(),
+            sharding: None,
+        };
     }
 }
 
@@ -154,7 +158,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn reset_sharding_keeps_the_seeding() {
+    async fn run_keeps_the_seeding_and_is_named_after_its_number() {
         let service = ReportService::new();
         service.set_seeding(seeding()).await;
         service
@@ -164,14 +168,13 @@ mod tests {
                 duration_secs: 1.0,
             })
             .await;
-        let name = service.current().await.name;
 
-        service.reset_sharding().await;
+        service.start_run("experiment", 2).await;
 
         let current = service.current().await;
+        assert_eq!(current.name, "experiment-run-2");
         assert!(current.seeding.is_some());
         assert!(current.sharding.is_none());
-        assert_eq!(current.name, name);
     }
 
     #[test]

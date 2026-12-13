@@ -1,4 +1,4 @@
-import { showError } from './ErrorToast'
+import { showError } from './Toast'
 
 type PostOptions = {
   body?: unknown

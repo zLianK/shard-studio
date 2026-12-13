@@ -21,7 +21,7 @@ impl Distribution {
 }
 
 /// Parameters for seeding.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Copy, Deserialize)]
 pub struct SeedRequest {
     /// Distribution of the keys.
     pub distribution: Distribution,

@@ -1,0 +1,94 @@
+.experiment-form {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+
+.experiment-form__group,
+.experiment-form__footer {
+  padding: 1.25rem 1.5rem;
+}
+
+.experiment-form__group {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.experiment-form__title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.experiment-form__step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--border);
+  border-radius: 50%;
+}
+
+.experiment-form__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 1rem;
+}
+
+.experiment-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.experiment-form__field input,
+.experiment-form__repetitions input {
+  height: 2.5rem;
+  padding: 0 0.75rem;
+  color: var(--text);
+  font: inherit;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+}
+
+.experiment-form__field input:focus-visible,
+.experiment-form__repetitions input:focus-visible {
+  outline: 0.125rem solid var(--accent);
+  outline-offset: 0.125rem;
+}
+
+.experiment-form__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.experiment-form__repetitions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.experiment-form__repetitions-label {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.experiment-form__repetitions input {
+  width: 4.5rem;
+}

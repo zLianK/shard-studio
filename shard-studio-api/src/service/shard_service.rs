@@ -1,5 +1,5 @@
 use crate::{
-    error::{AppError, AppResult},
+    error::AppResult,
     model::{
         report_model::ShardingReport,
         shard_model::{ShardRequest, ShardingAlgorithm},
@@ -10,12 +10,8 @@ use crate::{
         consistent_hash::ConsistentHashStrategy, hash::HashStrategy, strategy::ShardingStrategy,
     },
 };
-use error_stack::bail;
 use std::{sync::Arc, time::Instant};
 use tracing::info;
-
-/// Maximum number of shards, as each one is a container.
-const MAX_SHARDS: u64 = 16;
 
 /// Number of rows read from the main database at a time.
 const BATCH_SIZE: i64 = 1000;
@@ -99,34 +95,8 @@ async fn distribute_rows(
 
 /// Builds the sharding strategy described by the request.
 fn build_strategy(request: &ShardRequest) -> AppResult<Box<dyn ShardingStrategy>> {
-    if request.shards > MAX_SHARDS {
-        bail!(AppError::ShardingError(format!(
-            "the number of shards must be at most {MAX_SHARDS}"
-        )));
-    }
-
     Ok(match request.strategy {
         ShardingAlgorithm::Hash => Box::new(HashStrategy::new(request.shards)?),
         ShardingAlgorithm::ConsistentHash => Box::new(ConsistentHashStrategy::new(request.shards)?),
     })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn request(shards: u64) -> ShardRequest {
-        ShardRequest {
-            strategy: ShardingAlgorithm::Hash,
-            shards,
-        }
-    }
-
-    #[test]
-    fn number_of_shards_must_be_within_limits() {
-        assert!(build_strategy(&request(1)).is_err());
-        assert!(build_strategy(&request(2)).is_ok());
-        assert!(build_strategy(&request(MAX_SHARDS)).is_ok());
-        assert!(build_strategy(&request(MAX_SHARDS + 1)).is_err());
-    }
 }

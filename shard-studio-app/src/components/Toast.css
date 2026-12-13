@@ -1,4 +1,4 @@
-.error-toast {
+.toast {
   position: fixed;
   top: 0;
   left: 0;
@@ -9,24 +9,31 @@
   font-size: 0.8125rem;
   line-height: 1.3;
   text-align: center;
+}
+
+.toast--error {
   background: #e5484d;
 }
 
-.error-toast--in {
-  animation: error-toast-in 0.25s ease-out;
+.toast--success {
+  background: #30a46c;
 }
 
-.error-toast--out {
-  animation: error-toast-out 0.25s ease-out forwards;
+.toast--in {
+  animation: toast-in 0.25s ease-out;
 }
 
-@keyframes error-toast-in {
+.toast--out {
+  animation: toast-out 0.25s ease-out forwards;
+}
+
+@keyframes toast-in {
   from {
     transform: translateY(-100%);
   }
 }
 
-@keyframes error-toast-out {
+@keyframes toast-out {
   to {
     transform: translateY(-100%);
   }
