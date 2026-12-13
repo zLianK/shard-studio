@@ -32,7 +32,10 @@ impl SeedService {
     /// Handles the seeding request: `n` rows with ids in `1..=k`
     /// following the requested distribution.
     pub async fn seed(&self, request: SeedRequest) -> AppResult<()> {
-        let repository = self.cluster_service.start_main().await?;
+        let repository = self
+            .cluster_service
+            .start_main(request.distribution)
+            .await?;
 
         let started = Instant::now();
         data_seeding(&repository, &request).await?;

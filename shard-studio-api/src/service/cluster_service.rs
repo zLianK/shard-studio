@@ -6,6 +6,7 @@ use crate::{
         utils::{container_name_main, container_name_shard, database_name_prefixes},
     },
     error::{AppError, AppResult},
+    model::seed_model::Distribution,
     repository::postgres::PostgresRepository,
 };
 use error_stack::bail;
@@ -35,7 +36,7 @@ impl ClusterService {
     }
 
     /// Starts the main database and keeps it in the cluster.
-    pub async fn start_main(&self) -> AppResult<PostgresRepository> {
+    pub async fn start_main(&self, distribution: Distribution) -> AppResult<PostgresRepository> {
         let mut cluster = self.cluster.lock().await;
         if cluster.main.is_some() {
             bail!(AppError::ClusterError(
@@ -43,7 +44,7 @@ impl ClusterService {
             ));
         }
 
-        let container_name = container_name_main();
+        let container_name = container_name_main(distribution.name());
         let repository = start_repository(container_name).await?;
         cluster.main = Some(repository.clone());
         Ok(repository)
