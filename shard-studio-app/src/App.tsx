@@ -16,7 +16,16 @@ function App() {
               <h1 className="panel__title">Shard Studio</h1>
             </div>
             <div className="panel__actions">
-              <ResetButton />
+              <ResetButton
+                path="/reset/sharding"
+                label="Reset sharding"
+                error="An error occurred while resetting the sharding."
+              />
+              <ResetButton
+                path="/reset"
+                label="Reset all"
+                error="An error occurred while resetting the simulation."
+              />
               <SaveReportButton />
               <ThemeButton />
             </div>

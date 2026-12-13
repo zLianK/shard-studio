@@ -9,6 +9,17 @@ pub enum Distribution {
     Hotspot,
 }
 
+impl Distribution {
+    /// Returns the lowercase name of the distribution.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Distribution::Uniform => "uniform",
+            Distribution::Zipfian => "zipfian",
+            Distribution::Hotspot => "hotspot",
+        }
+    }
+}
+
 /// Parameters for seeding.
 #[derive(Debug, Deserialize)]
 pub struct SeedRequest {

@@ -3,15 +3,21 @@ import { post } from '../api'
 import './IconButton.css'
 import './ResetButton.css'
 
+interface ResetButtonProps {
+  path: string
+  label: string
+  error: string
+}
+
 /**
- * A button that resets the simulation.
+ * A button that resets part of the simulation.
  */
-function ResetButton() {
+function ResetButton({ path, label, error }: ResetButtonProps) {
   const [loading, setLoading] = useState(false)
 
   const handleReset = async () => {
     setLoading(true)
-    await post('/reset', { error: 'An error occurred while resetting the simulation.' })
+    await post(path, { error })
     setLoading(false)
   }
 
@@ -21,14 +27,14 @@ function ResetButton() {
       className="icon-button reset-button"
       onClick={handleReset}
       disabled={loading}
-      aria-label="Reset simulation"
-      title="Reset simulation"
+      aria-label={label}
+      title={label}
     >
       <span
         className={`reset-button__icon${loading ? ' reset-button__icon--spinning' : ''}`}
         aria-hidden="true"
       />
-      <span className="reset-button__label">Reset</span>
+      <span className="reset-button__label">{label}</span>
     </button>
   )
 }
