@@ -38,25 +38,15 @@ async fn main() {
         cluster_service.clone(),
         report_service.clone(),
     ));
-    let reset_service = Arc::new(ResetService::new(
-        cluster_service.clone(),
-        report_service.clone(),
-    ));
-
+    let reset_service = Arc::new(ResetService::new(cluster_service, report_service.clone()));
     let experiment_service = Arc::new(ExperimentService::new(
-        seed_service.clone(),
-        shard_service.clone(),
-        reset_service.clone(),
-        report_service.clone(),
-    ));
-
-    let state = AppState {
         seed_service,
         shard_service,
         reset_service,
         report_service,
-        experiment_service,
-    };
+    ));
+
+    let state = AppState { experiment_service };
     let app = app_routes().with_state(state);
 
     let listener = get_listener().await;
