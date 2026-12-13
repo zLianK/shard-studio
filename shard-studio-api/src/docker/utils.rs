@@ -8,12 +8,18 @@ pub fn container_name_main() -> String {
 
 /// Returns the name for the container of the shard with the given index.
 pub fn container_name_shard(index: usize) -> String {
-    format!("{CONTAINER_NAME_PREFIX}-shard-{index}")
+    format!("{}{index}", shard_name_prefix())
 }
 
-/// Returns the prefix shared by all container names created by Shard Studio.
-pub fn container_name_prefix() -> String {
-    CONTAINER_NAME_PREFIX.into()
+/// Returns the prefixes of the names of the database containers. Other
+/// containers, such as Grafana, share only the application prefix.
+pub fn database_name_prefixes() -> [String; 2] {
+    [container_name_main(), shard_name_prefix()]
+}
+
+/// Returns the prefix shared by the names of the shard containers.
+fn shard_name_prefix() -> String {
+    format!("{CONTAINER_NAME_PREFIX}-shard-")
 }
 
 #[cfg(test)]
@@ -21,10 +27,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn container_names_start_with_the_shared_prefix() {
-        let prefix = container_name_prefix();
-        assert!(container_name_main().starts_with(&prefix));
-        assert!(container_name_shard(0).starts_with(&prefix));
+    fn only_database_containers_match_the_database_prefixes() {
+        let matches = |name: &str| {
+            database_name_prefixes()
+                .iter()
+                .any(|prefix| name.starts_with(prefix))
+        };
+
+        assert!(matches(&container_name_main()));
+        assert!(matches(&container_name_shard(0)));
+        assert!(!matches("shard-studio-grafana"));
+        assert!(!matches("shard-studio-nginx"));
     }
 
     #[test]

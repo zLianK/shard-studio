@@ -3,7 +3,7 @@ use crate::{
         create_and_start_container,
         postgres::PostgresContainer,
         remove_containers_with_prefix,
-        utils::{container_name_main, container_name_prefix, container_name_shard},
+        utils::{container_name_main, container_name_shard, database_name_prefixes},
     },
     error::{AppError, AppResult},
     repository::postgres::PostgresRepository,
@@ -79,7 +79,7 @@ impl ClusterService {
     }
 
     /// Closes the connections to every database, forgets them and
-    /// removes all containers created by the application.
+    /// removes the database containers.
     pub async fn reset(&self) -> AppResult<()> {
         let mut cluster = self.cluster.lock().await;
         let main = cluster.main.take();
@@ -87,8 +87,10 @@ impl ClusterService {
         for repository in main.iter().chain(shards.iter()) {
             repository.close().await;
         }
-        let prefix = container_name_prefix();
-        remove_containers_with_prefix(&prefix).await
+        for prefix in database_name_prefixes() {
+            remove_containers_with_prefix(&prefix).await?;
+        }
+        Ok(())
     }
 }
 
