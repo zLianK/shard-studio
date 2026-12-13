@@ -60,6 +60,16 @@ impl ReportService {
     pub async fn reset_sharding(&self) {
         self.current.lock().await.sharding = None;
     }
+
+    /// Starts the report of a repetition of the experiment.
+    pub async fn start_run(&self, base_name: &str, run: u32) {
+        let mut current = self.current.lock().await;
+        *current = Report {
+            name: format!("{base_name}-run-{run}"),
+            seeding: current.seeding.take(),
+            sharding: None,
+        };
+    }
 }
 
 /// Writes the report to `reports/<name>.json`.
@@ -172,6 +182,19 @@ mod tests {
         assert!(current.seeding.is_some());
         assert!(current.sharding.is_none());
         assert_eq!(current.name, name);
+    }
+
+    #[tokio::test]
+    async fn run_keeps_the_seeding_and_is_named_after_its_number() {
+        let service = ReportService::new();
+        service.set_seeding(seeding()).await;
+
+        service.start_run("experiment", 2).await;
+
+        let current = service.current().await;
+        assert_eq!(current.name, "experiment-run-2");
+        assert!(current.seeding.is_some());
+        assert!(current.sharding.is_none());
     }
 
     #[test]

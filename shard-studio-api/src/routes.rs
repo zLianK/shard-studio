@@ -1,5 +1,6 @@
 use crate::{
     controller::{
+        experiment_controller::experiment,
         report_controller::{get_report, save_report},
         reset_controller::{reset, reset_sharding},
         seed_controller::seed,
@@ -15,6 +16,7 @@ use axum::{
 /// Configures the application routes for the Shard Studio API.
 pub fn app_routes() -> Router<AppState> {
     Router::new()
+        .route("/experiment", post(experiment))
         .route("/seed", post(seed))
         .route("/shard", post(shard))
         .route("/reset", post(reset))

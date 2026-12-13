@@ -2,8 +2,9 @@ use crate::{
     log::log_install,
     routes::app_routes,
     service::{
-        cluster_service::ClusterService, report_service::ReportService,
-        reset_service::ResetService, seed_service::SeedService, shard_service::ShardService,
+        cluster_service::ClusterService, experiment_service::ExperimentService,
+        report_service::ReportService, reset_service::ResetService, seed_service::SeedService,
+        shard_service::ShardService,
     },
     state::AppState,
 };
@@ -42,11 +43,19 @@ async fn main() {
         report_service.clone(),
     ));
 
+    let experiment_service = Arc::new(ExperimentService::new(
+        seed_service.clone(),
+        shard_service.clone(),
+        reset_service.clone(),
+        report_service.clone(),
+    ));
+
     let state = AppState {
         seed_service,
         shard_service,
         reset_service,
         report_service,
+        experiment_service,
     };
     let app = app_routes().with_state(state);
 

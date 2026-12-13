@@ -26,6 +26,10 @@ pub enum AppError {
     ReportError(String),
     #[error("there is no report in progress to save")]
     NoCurrentReport,
+    #[error("invalid experiment: {0}")]
+    ExperimentError(String),
+    #[error("an experiment is already running")]
+    ExperimentRunning,
 }
 
 /// Type alias for application results.
@@ -48,6 +52,8 @@ impl IntoResponse for AppError {
             AppError::NoMainDatabase => (StatusCode::CONFLICT, self.to_string()),
             AppError::ReportError(msg) => (StatusCode::INTERNAL_SERVER_ERROR, msg),
             AppError::NoCurrentReport => (StatusCode::CONFLICT, self.to_string()),
+            AppError::ExperimentError(msg) => (StatusCode::BAD_REQUEST, msg),
+            AppError::ExperimentRunning => (StatusCode::CONFLICT, self.to_string()),
         };
 
         (status, Json(json!({ "error": message }))).into_response()
