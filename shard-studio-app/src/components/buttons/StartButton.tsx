@@ -1,23 +1,16 @@
-import './StageButton.css'
 import './StartButton.css'
 
 type StartButtonProps = {
-  onClick?: () => void
-  disabled?: boolean
+  onClick: () => void
 }
 
 /**
- * A highlighted button with a play icon that starts a stage.
+ * A highlighted button with a play icon that starts the experiment.
  */
-function StartButton({ onClick, disabled }: StartButtonProps) {
+function StartButton({ onClick }: StartButtonProps) {
   return (
-    <button
-      type="button"
-      className="stage-button start-button"
-      onClick={onClick}
-      disabled={disabled}
-    >
-      {disabled ? "Running..." : "Start"}
+    <button type="button" className="start-button" onClick={onClick}>
+      Start
       <span className="start-button__icon" aria-hidden="true" />
     </button>
   )
