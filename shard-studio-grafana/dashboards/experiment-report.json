@@ -37,7 +37,7 @@
       "id": 1,
       "type": "stat",
       "title": "Seeding Distribution",
-      "gridPos": { "h": 2, "w": 8, "x": 0, "y": 0 },
+      "gridPos": { "h": 2, "w": 6, "x": 0, "y": 0 },
       "datasource": { "type": "yesoreyeram-infinity-datasource", "uid": "shard-studio-reports" },
       "targets": [
         {
@@ -62,7 +62,7 @@
       "id": 2,
       "type": "stat",
       "title": "Sharding Strategy",
-      "gridPos": { "h": 2, "w": 8, "x": 8, "y": 0 },
+      "gridPos": { "h": 2, "w": 6, "x": 6, "y": 0 },
       "datasource": { "type": "yesoreyeram-infinity-datasource", "uid": "shard-studio-reports" },
       "targets": [
         {
@@ -87,7 +87,7 @@
       "id": 3,
       "type": "stat",
       "title": "Shards",
-      "gridPos": { "h": 2, "w": 8, "x": 16, "y": 0 },
+      "gridPos": { "h": 2, "w": 6, "x": 12, "y": 0 },
       "datasource": { "type": "yesoreyeram-infinity-datasource", "uid": "shard-studio-reports" },
       "targets": [
         {
@@ -109,10 +109,35 @@
       }
     },
     {
+      "id": 7,
+      "type": "stat",
+      "title": "Added Shards",
+      "gridPos": { "h": 2, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "yesoreyeram-infinity-datasource", "uid": "shard-studio-reports" },
+      "targets": [
+        {
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "/${report}",
+          "url_options": { "method": "GET" },
+          "root_selector": "resharding",
+          "columns": [{ "selector": "shards", "text": "shards" }]
+        }
+      ],
+      "fieldConfig": { "defaults": { "noValue": "NOT RUN" } },
+      "options": {
+        "reduceOptions": { "fields": "/.*/" },
+        "colorMode": "none",
+        "text": { "valueSize": 20 }
+      }
+    },
+    {
       "id": 4,
       "type": "stat",
       "title": "Seeding Time",
-      "gridPos": { "h": 2, "w": 12, "x": 0, "y": 2 },
+      "gridPos": { "h": 2, "w": 8, "x": 0, "y": 2 },
       "datasource": { "type": "yesoreyeram-infinity-datasource", "uid": "shard-studio-reports" },
       "targets": [
         {
@@ -137,7 +162,7 @@
       "id": 5,
       "type": "stat",
       "title": "Sharding Time",
-      "gridPos": { "h": 2, "w": 12, "x": 12, "y": 2 },
+      "gridPos": { "h": 2, "w": 8, "x": 8, "y": 2 },
       "datasource": { "type": "yesoreyeram-infinity-datasource", "uid": "shard-studio-reports" },
       "targets": [
         {
@@ -148,6 +173,31 @@
           "url": "/${report}",
           "url_options": { "method": "GET" },
           "root_selector": "sharding",
+          "columns": [{ "selector": "duration_secs", "text": "duration", "type": "number" }]
+        }
+      ],
+      "fieldConfig": { "defaults": { "noValue": "NOT RUN", "unit": "suffix: s", "decimals": 3 } },
+      "options": {
+        "reduceOptions": { "fields": "/.*/" },
+        "colorMode": "none",
+        "text": { "valueSize": 20 }
+      }
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Resharding Time",
+      "gridPos": { "h": 2, "w": 8, "x": 16, "y": 2 },
+      "datasource": { "type": "yesoreyeram-infinity-datasource", "uid": "shard-studio-reports" },
+      "targets": [
+        {
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "/${report}",
+          "url_options": { "method": "GET" },
+          "root_selector": "resharding",
           "columns": [{ "selector": "duration_secs", "text": "duration", "type": "number" }]
         }
       ],
