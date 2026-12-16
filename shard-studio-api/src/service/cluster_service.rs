@@ -73,12 +73,17 @@ impl ClusterService {
             ));
         }
 
-        for index in 0..count {
-            let container_name = container_name_shard(index);
-            let repository = start_repository(container_name).await?;
-            cluster.shards.push(repository);
+        append_shards(&mut cluster, count).await
+    }
+
+    /// Starts more shard databases next to the running ones.
+    pub async fn add_shards(&self, count: usize) -> AppResult<Vec<PostgresRepository>> {
+        let mut cluster = self.cluster.lock().await;
+        if cluster.shards.is_empty() {
+            bail!(AppError::ClusterError("the shards are not running".into()));
         }
-        Ok(cluster.shards.clone())
+
+        append_shards(&mut cluster, count).await
     }
 
     /// Closes the connections to every database, forgets them and
@@ -102,6 +107,17 @@ impl ClusterService {
         close_shards(&mut cluster).await;
         remove_containers_with_prefix(&shard_name_prefix()).await
     }
+}
+
+/// Starts shard databases after the ones already in the cluster.
+async fn append_shards(cluster: &mut Cluster, count: usize) -> AppResult<Vec<PostgresRepository>> {
+    let first = cluster.shards.len();
+    for index in first..first + count {
+        let container_name = container_name_shard(index);
+        let repository = start_repository(container_name).await?;
+        cluster.shards.push(repository);
+    }
+    Ok(cluster.shards.clone())
 }
 
 /// Closes the connections to the shards and forgets them.
@@ -129,6 +145,13 @@ async fn start_repository(name: String) -> AppResult<PostgresRepository> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn shards_cannot_be_added_before_the_sharding() {
+        let service = ClusterService::new();
+        let error = service.add_shards(1).await.unwrap_err();
+        assert!(matches!(error.current_context(), AppError::ClusterError(_)));
+    }
 
     #[tokio::test]
     async fn main_is_missing_before_the_seeding() {

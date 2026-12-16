@@ -1,6 +1,6 @@
 use crate::{
     error::{AppError, AppResult},
-    model::report_model::{Report, SeedingReport, ShardingReport},
+    model::report_model::{Report, ReshardingReport, SeedingReport, ShardingReport},
 };
 use error_stack::{ResultExt, bail};
 use std::path::PathBuf;
@@ -34,6 +34,11 @@ impl ReportService {
         self.current.lock().await.sharding = Some(sharding);
     }
 
+    /// Sets the resharding stage of the current report.
+    pub async fn set_resharding(&self, resharding: ReshardingReport) {
+        self.current.lock().await.resharding = Some(resharding);
+    }
+
     /// Writes the current report to disk.
     pub async fn save_current(&self) -> AppResult<()> {
         let report = self.current.lock().await;
@@ -62,6 +67,7 @@ impl ReportService {
             name: format!("{base_name}-run-{run}"),
             seeding: current.seeding.take(),
             sharding: None,
+            resharding: None,
         };
     }
 }

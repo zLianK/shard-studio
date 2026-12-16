@@ -2,8 +2,8 @@ use crate::{
     error::{AppError, AppResult},
     model::experiment_model::ExperimentRequest,
     service::{
-        report_service::ReportService, reset_service::ResetService, seed_service::SeedService,
-        shard_service::ShardService,
+        report_service::ReportService, reset_service::ResetService,
+        reshard_service::ReshardService, seed_service::SeedService, shard_service::ShardService,
     },
 };
 use error_stack::bail;
@@ -18,6 +18,7 @@ use tracing::{error, info};
 pub struct ExperimentService {
     seed_service: Arc<SeedService>,
     shard_service: Arc<ShardService>,
+    reshard_service: Arc<ReshardService>,
     reset_service: Arc<ResetService>,
     report_service: Arc<ReportService>,
     running: Arc<AtomicBool>,
@@ -27,12 +28,14 @@ impl ExperimentService {
     pub fn new(
         seed_service: Arc<SeedService>,
         shard_service: Arc<ShardService>,
+        reshard_service: Arc<ReshardService>,
         reset_service: Arc<ResetService>,
         report_service: Arc<ReportService>,
     ) -> Self {
         Self {
             seed_service,
             shard_service,
+            reshard_service,
             reset_service,
             report_service,
             running: Arc::new(AtomicBool::new(false)),
@@ -69,7 +72,7 @@ impl ExperimentService {
         }
     }
 
-    /// Seeds the main database once and shards it on every repetition.
+    /// Seeds the main database once, then shards and reshards it on every repetition.
     async fn run(&self, request: ExperimentRequest) -> AppResult<()> {
         self.reset_service.reset().await?;
         let base_name = self.report_service.current().await.name;
@@ -83,6 +86,9 @@ impl ExperimentService {
             }
             self.report_service.start_run(&base_name, run).await;
             self.shard_service.shard(request.sharding).await?;
+            self.reshard_service
+                .reshard(request.sharding, request.resharding)
+                .await?;
             self.report_service.save_current().await?;
         }
         Ok(())

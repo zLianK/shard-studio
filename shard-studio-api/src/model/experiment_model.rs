@@ -1,6 +1,6 @@
 use crate::{
     error::{AppError, AppResult},
-    model::{seed_model::SeedRequest, shard_model::ShardRequest},
+    model::{reshard_model::ReshardRequest, seed_model::SeedRequest, shard_model::ShardRequest},
 };
 use error_stack::bail;
 use serde::Deserialize;
@@ -12,19 +12,22 @@ pub struct ExperimentRequest {
     pub seed: SeedRequest,
     /// Parameters for sharding.
     pub sharding: ShardRequest,
+    /// Parameters for resharding.
+    pub resharding: ReshardRequest,
     /// Times to repeat the experiment.
     pub repetitions: u32,
 }
 
 impl ExperimentRequest {
-    /// Checks the repetitions and the sharding, before any container is started.
+    /// Checks the validity of the experiment parameters.
     pub fn validate(&self) -> AppResult<()> {
         if self.repetitions == 0 {
             bail!(AppError::ExperimentError(
                 "the number of repetitions must be at least 1".into()
             ));
         }
-        self.sharding.validate()
+        self.sharding.validate()?;
+        self.resharding.validate()
     }
 }
 
@@ -37,6 +40,7 @@ mod tests {
             r#"{{
                 "seed": {{ "distribution": "zipfian", "n": 1000, "k": 50 }},
                 "sharding": {{ "strategy": "hash", "shards": 4 }},
+                "resharding": {{ "shards": 2 }},
                 "repetitions": {repetitions}
             }}"#
         );
@@ -48,6 +52,7 @@ mod tests {
         let request = request(3);
         assert_eq!(request.seed.n, 1000);
         assert_eq!(request.sharding.shards, 4);
+        assert_eq!(request.resharding.shards, 2);
         assert_eq!(request.repetitions, 3);
     }
 
@@ -55,7 +60,18 @@ mod tests {
     fn request_without_repetitions_is_rejected() {
         let json = r#"{
             "seed": { "distribution": "uniform", "n": 1, "k": 1 },
-            "sharding": { "strategy": "hash", "shards": 2 }
+            "sharding": { "strategy": "hash", "shards": 2 },
+            "resharding": { "shards": 1 }
+        }"#;
+        assert!(serde_json::from_str::<ExperimentRequest>(json).is_err());
+    }
+
+    #[test]
+    fn request_without_resharding_is_rejected() {
+        let json = r#"{
+            "seed": { "distribution": "uniform", "n": 1, "k": 1 },
+            "sharding": { "strategy": "hash", "shards": 2 },
+            "repetitions": 1
         }"#;
         assert!(serde_json::from_str::<ExperimentRequest>(json).is_err());
     }

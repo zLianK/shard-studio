@@ -4,7 +4,7 @@ use crate::{
         report_model::ShardingReport,
         shard_model::{ShardRequest, ShardingAlgorithm},
     },
-    repository::postgres::PostgresRepository,
+    repository::postgres::{BulkLoad, PostgresRepository},
     service::{cluster_service::ClusterService, report_service::ReportService},
     sharding::{
         consistent_hash::ConsistentHashStrategy, hash::HashStrategy, strategy::ShardingStrategy,
@@ -13,8 +13,8 @@ use crate::{
 use std::{sync::Arc, time::Instant};
 use tracing::info;
 
-/// Number of rows read from the main database at a time.
-const BATCH_SIZE: i64 = 1000;
+/// Number of rows read from a database at a time.
+pub const BATCH_SIZE: i64 = 1000;
 
 /// Service responsible for handling sharding operations.
 #[derive(Debug, Clone)]
@@ -66,10 +66,7 @@ async fn distribute_rows(
     shards: &[PostgresRepository],
     strategy: &dyn ShardingStrategy,
 ) -> AppResult<u64> {
-    let mut loads = Vec::with_capacity(shards.len());
-    for shard in shards {
-        loads.push(shard.bulk_load().await?);
-    }
+    let mut loads = begin_loads(shards).await?;
 
     let mut moved = 0;
     let mut last_row_id = 0;
@@ -86,15 +83,30 @@ async fn distribute_rows(
         }
     }
 
-    for load in loads {
-        load.commit().await?;
-    }
+    commit_loads(loads).await?;
 
     Ok(moved)
 }
 
+/// Starts a bulk load into each shard.
+pub async fn begin_loads(shards: &[PostgresRepository]) -> AppResult<Vec<BulkLoad>> {
+    let mut loads = Vec::with_capacity(shards.len());
+    for shard in shards {
+        loads.push(shard.bulk_load().await?);
+    }
+    Ok(loads)
+}
+
+/// Commits the loads, one after the other.
+pub async fn commit_loads(loads: Vec<BulkLoad>) -> AppResult<()> {
+    for load in loads {
+        load.commit().await?;
+    }
+    Ok(())
+}
+
 /// Builds the sharding strategy described by the request.
-fn build_strategy(request: &ShardRequest) -> AppResult<Box<dyn ShardingStrategy>> {
+pub fn build_strategy(request: &ShardRequest) -> AppResult<Box<dyn ShardingStrategy>> {
     Ok(match request.strategy {
         ShardingAlgorithm::Hash => Box::new(HashStrategy::new(request.shards)?),
         ShardingAlgorithm::ConsistentHash => Box::new(ConsistentHashStrategy::new(request.shards)?),
