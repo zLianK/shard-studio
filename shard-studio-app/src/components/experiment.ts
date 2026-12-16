@@ -15,6 +15,7 @@ export type ExperimentConfig = {
   k: string
   strategy: ShardStrategy
   shards: string
+  newShards: string
   repetitions: string
 }
 
@@ -24,6 +25,7 @@ export const defaultExperimentConfig: ExperimentConfig = {
   k: '1000',
   strategy: 'hash',
   shards: '4',
+  newShards: '2',
   repetitions: '1',
 }
 
@@ -40,6 +42,7 @@ export async function startExperiment(config: ExperimentConfig): Promise<void> {
   const n = Number(config.n)
   const k = Number(config.k)
   const shards = Number(config.shards)
+  const newShards = Number(config.newShards)
   const repetitions = Number(config.repetitions)
 
   if (!isIntegerBetween(n, 1, Infinity)) {
@@ -54,6 +57,10 @@ export async function startExperiment(config: ExperimentConfig): Promise<void> {
     showError(`The number of shards must be an integer from ${MIN_SHARDS} to ${MAX_SHARDS}.`)
     return
   }
+  if (!isIntegerBetween(newShards, 1, MAX_SHARDS)) {
+    showError(`The number of new shards must be an integer from 1 to ${MAX_SHARDS}.`)
+    return
+  }
   if (!isIntegerBetween(repetitions, 1, Infinity)) {
     showError('The number of repetitions must be a positive integer.')
     return
@@ -63,6 +70,7 @@ export async function startExperiment(config: ExperimentConfig): Promise<void> {
     body: {
       seed: { distribution, n, k },
       sharding: { strategy, shards },
+      resharding: { shards: newShards },
       repetitions,
     },
     error: 'An error occurred while starting the experiment.',

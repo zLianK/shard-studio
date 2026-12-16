@@ -5,7 +5,7 @@ use crate::{
 };
 use error_stack::{IntoReport, ResultExt, bail};
 use sqlx::{
-    PgPool, Postgres,
+    PgPool, Postgres, Transaction,
     pool::PoolConnection,
     postgres::{PgCopyIn, PgPoolCopyExt, PgPoolOptions},
 };
@@ -116,6 +116,20 @@ impl PostgresRepository {
             .collect())
     }
 
+    /// Starts a delete in batches. Every batch runs within a single
+    /// transaction, committed only once, at the end.
+    pub async fn bulk_delete(&self) -> AppResult<BulkDelete> {
+        let transaction = self
+            .pool
+            .begin()
+            .await
+            .change_context(AppError::DatabaseError(
+                "failed to begin bulk delete".into(),
+            ))?;
+
+        Ok(BulkDelete { transaction })
+    }
+
     /// Starts a bulk load. The data objects are streamed to the database with
     /// a single copy, which is committed only once, at the end.
     pub async fn bulk_load(&self) -> AppResult<BulkLoad> {
@@ -125,6 +139,37 @@ impl PostgresRepository {
                 .await
                 .change_context(AppError::DatabaseError("failed to begin bulk load".into()))?,
         ))
+    }
+}
+
+/// A delete in batches. Dropping it without
+/// calling commit keeps every row.
+pub struct BulkDelete {
+    transaction: Transaction<'static, Postgres>,
+}
+
+impl BulkDelete {
+    /// Deletes the rows with the given ids.
+    pub async fn add(&mut self, row_ids: &[i64]) -> AppResult<()> {
+        sqlx::query("DELETE FROM data_objects WHERE row_id = ANY($1)")
+            .bind(row_ids)
+            .execute(&mut *self.transaction)
+            .await
+            .change_context(AppError::DatabaseError(
+                "failed to delete data objects".into(),
+            ))?;
+
+        Ok(())
+    }
+
+    /// Commits the deleted batches.
+    pub async fn commit(self) -> AppResult<()> {
+        self.transaction
+            .commit()
+            .await
+            .change_context(AppError::DatabaseError(
+                "failed to commit bulk delete".into(),
+            ))
     }
 }
 

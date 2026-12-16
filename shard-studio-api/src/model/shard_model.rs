@@ -3,7 +3,7 @@ use error_stack::bail;
 use serde::{Deserialize, Serialize};
 
 const MIN_SHARDS: u64 = 2;
-const MAX_SHARDS: u64 = 16;
+pub const MAX_SHARDS: u64 = 16;
 
 /// The strategy used to decide which shard each row is written to.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]

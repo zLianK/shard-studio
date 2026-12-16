@@ -1,4 +1,5 @@
 use crate::model::{
+    reshard_model::ReshardRequest,
     seed_model::{Distribution, SeedRequest},
     shard_model::{ShardRequest, ShardingAlgorithm},
 };
@@ -14,6 +15,7 @@ pub struct Report {
     pub name: String,
     pub seeding: Option<SeedingReport>,
     pub sharding: Option<ShardingReport>,
+    pub resharding: Option<ReshardingReport>,
 }
 
 impl Report {
@@ -27,6 +29,7 @@ impl Report {
             name,
             seeding: None,
             sharding: None,
+            resharding: None,
         }
     }
 }
@@ -92,6 +95,29 @@ impl ShardingReport {
     }
 }
 
+/// Data collected in the resharding stage.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ReshardingReport {
+    pub shards: u64,
+    pub duration_secs: f64,
+}
+
+impl ReshardingReport {
+    /// Creates the report of the resharding stage.
+    pub fn new(request: &ReshardRequest) -> Self {
+        Self {
+            shards: request.shards,
+            duration_secs: 0.0,
+        }
+    }
+
+    /// Sets the time taken to move the rows.
+    pub fn duration(mut self, duration: Duration) -> Self {
+        self.duration_secs = duration_to_secs(duration);
+        self
+    }
+}
+
 /// Number of rows stored under a single key.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct KeyFrequency {
@@ -125,6 +151,10 @@ mod tests {
                 shards: 4,
                 duration_secs: 0.5,
             }),
+            resharding: Some(ReshardingReport {
+                shards: 2,
+                duration_secs: 0.25,
+            }),
         };
 
         assert_eq!(
@@ -137,6 +167,7 @@ mod tests {
                     "key_histogram": [{ "key": 1, "count": 3 }],
                 },
                 "sharding": { "strategy": "HASH", "shards": 4, "duration_secs": 0.5 },
+                "resharding": { "shards": 2, "duration_secs": 0.25 },
             })
         );
     }
@@ -146,6 +177,7 @@ mod tests {
         let value = serde_json::to_value(Report::new()).unwrap();
         assert!(value["seeding"].is_null());
         assert!(value["sharding"].is_null());
+        assert!(value["resharding"].is_null());
     }
 
     #[test]
