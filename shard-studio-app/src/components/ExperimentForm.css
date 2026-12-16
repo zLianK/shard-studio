@@ -16,6 +16,35 @@
   border-bottom: 1px solid var(--border);
 }
 
+/* Sharding and resharding, side by side. */
+.experiment-form__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.experiment-form__row .experiment-form__fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* A field alone in its group takes both columns. */
+.experiment-form__row .experiment-form__field:only-child {
+  grid-column: 1 / -1;
+}
+
+.experiment-form__row > .experiment-form__group + .experiment-form__group {
+  border-left: 1px solid var(--border);
+}
+
+@media (max-width: 40rem) {
+  .experiment-form__row {
+    grid-template-columns: 1fr;
+  }
+
+  .experiment-form__row > .experiment-form__group + .experiment-form__group {
+    border-left: none;
+  }
+}
+
 .experiment-form__title {
   display: flex;
   align-items: center;

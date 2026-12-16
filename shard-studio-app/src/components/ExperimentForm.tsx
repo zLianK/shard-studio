@@ -91,30 +91,48 @@ function ExperimentForm() {
         </div>
       </section>
 
-      <section className="experiment-form__group">
-        <h3 className="experiment-form__title">
-          <span className="experiment-form__step">2</span>
-          Sharding
-        </h3>
-        <div className="experiment-form__fields">
-          <div className="experiment-form__field">
-            <span>Strategy</span>
-            <Dropdown
-              ariaLabel="Strategy"
-              options={strategies}
-              value={config.strategy}
-              onChange={(strategy) => setConfig({ ...config, strategy })}
+      <div className="experiment-form__row">
+        <section className="experiment-form__group">
+          <h3 className="experiment-form__title">
+            <span className="experiment-form__step">2</span>
+            Sharding
+          </h3>
+          <div className="experiment-form__fields">
+            <div className="experiment-form__field">
+              <span>Strategy</span>
+              <Dropdown
+                ariaLabel="Strategy"
+                options={strategies}
+                value={config.strategy}
+                onChange={(strategy) => setConfig({ ...config, strategy })}
+              />
+            </div>
+            <NumberField
+              label="Number of shards"
+              min={MIN_SHARDS}
+              max={MAX_SHARDS}
+              value={config.shards}
+              onChange={(shards) => setConfig({ ...config, shards })}
             />
           </div>
-          <NumberField
-            label="Number of shards"
-            min={MIN_SHARDS}
-            max={MAX_SHARDS}
-            value={config.shards}
-            onChange={(shards) => setConfig({ ...config, shards })}
-          />
-        </div>
-      </section>
+        </section>
+
+        <section className="experiment-form__group">
+          <h3 className="experiment-form__title">
+            <span className="experiment-form__step">3</span>
+            Resharding
+          </h3>
+          <div className="experiment-form__fields">
+            <NumberField
+              label="Additional shards"
+              min={1}
+              max={MAX_SHARDS}
+              value={config.newShards}
+              onChange={(newShards) => setConfig({ ...config, newShards })}
+            />
+          </div>
+        </section>
+      </div>
 
       <footer className="experiment-form__footer">
         <label className="experiment-form__repetitions">
