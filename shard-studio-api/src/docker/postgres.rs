@@ -65,6 +65,15 @@ fn postgres_create_container_body(port: u16) -> ContainerCreateBody {
             "POSTGRES_PASSWORD=password".into(),
             "POSTGRES_DB=postgres".into(),
         ]),
+        cmd: Some(vec![
+            "postgres".into(),
+            "-c".into(),
+            "max_wal_size=4GB".into(),
+            "-c".into(),
+            "fsync=off".into(),
+            "-c".into(),
+            "full_page_writes=off".into(),
+        ]),
         exposed_ports: Some(vec![container_port]),
         host_config: Some(HostConfig {
             port_bindings: Some(port_bindings),
