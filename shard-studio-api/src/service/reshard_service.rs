@@ -47,31 +47,53 @@ impl ReshardService {
             sharding.shards, new_sharding.shards
         );
 
+        let sharding_sizes = shard_sizes(&shards[..sharding.shards as usize]).await?;
+
         let started = Instant::now();
         let moved = redistribute_rows(&shards, sharding.shards as usize, strategy.as_ref()).await?;
         let elapsed = started.elapsed();
+        let resharding_sizes = shard_sizes(&shards).await?;
 
-        info!("Moved {moved} data objects between shards");
+        info!("Moved {} data objects between shards", moved.rows);
 
-        let resharding = ReshardingReport::new(&resharding).duration(elapsed);
+        let resharding = ReshardingReport::new(&resharding)
+            .moved(moved.rows, moved.bytes)
+            .shard_sizes(&sharding_sizes, &resharding_sizes)
+            .duration(elapsed);
         self.report_service.set_resharding(resharding).await;
         Ok(())
     }
 }
 
+/// Returns the size of the rows of each shard.
+async fn shard_sizes(shards: &[PostgresRepository]) -> AppResult<Vec<u64>> {
+    let mut sizes = Vec::with_capacity(shards.len());
+    for shard in shards {
+        sizes.push(shard.data_bytes().await?);
+    }
+    Ok(sizes)
+}
+
+/// Amount of data moved between shards.
+#[derive(Debug, Default)]
+struct Moved {
+    rows: u64,
+    bytes: u64,
+}
+
 /// Moves the rows of the first `previous` shards that the strategy now
 /// assigns to another one, reading them in batches. The deletes are committed
 /// only after the copies, so no row is lost if a copy fails. Returns the
-/// number of rows moved.
+/// amount of data moved.
 async fn redistribute_rows(
     shards: &[PostgresRepository],
     previous: usize,
     strategy: &dyn ShardingStrategy,
-) -> AppResult<u64> {
+) -> AppResult<Moved> {
     let mut loads = begin_loads(shards).await?;
     let mut deletes = begin_deletes(&shards[..previous]).await?;
 
-    let mut moved = 0;
+    let mut moved = Moved::default();
     for (current, (shard, delete)) in shards.iter().zip(&mut deletes).enumerate() {
         let mut last_row_id = 0;
         loop {
@@ -85,12 +107,12 @@ async fn redistribute_rows(
             for (row_id, object) in batch {
                 let destination = strategy.shard_for(object.id);
                 if destination != current {
-                    loads[destination].add(object).await?;
+                    moved.bytes += loads[destination].add(object).await?;
                     row_ids.push(row_id);
                 }
             }
             delete.add(&row_ids).await?;
-            moved += row_ids.len() as u64;
+            moved.rows += row_ids.len() as u64;
         }
     }
 

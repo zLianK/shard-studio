@@ -43,6 +43,7 @@ impl SeedService {
 
         let seeding = SeedingReport::new(&request)
             .key_histogram(repository.key_histogram().await?)
+            .data_bytes(repository.data_bytes().await?)
             .duration(elapsed);
         self.report_service.set_seeding(seeding).await;
 

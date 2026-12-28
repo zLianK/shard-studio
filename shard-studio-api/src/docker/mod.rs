@@ -105,11 +105,14 @@ async fn list_containers_with_prefix(prefix: &str) -> AppResult<Vec<ContainerSum
         )))
 }
 
-/// Removes a container by name.
+/// Removes a container by name, along with its volumes.
 async fn remove_container(name: &str) -> AppResult<()> {
     let docker = get_docker_daemon()?;
 
-    let options = RemoveContainerOptionsBuilder::new().force(true).build();
+    let options = RemoveContainerOptionsBuilder::new()
+        .force(true)
+        .v(true)
+        .build();
 
     match docker.remove_container(name, Some(options)).await {
         Ok(()) => Ok(()),

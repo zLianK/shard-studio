@@ -45,6 +45,7 @@ pub struct SeedingReport {
     pub distribution: Distribution,
     pub duration_secs: f64,
     pub key_histogram: Vec<KeyFrequency>,
+    pub data_bytes: u64,
 }
 
 impl SeedingReport {
@@ -54,12 +55,19 @@ impl SeedingReport {
             distribution: request.distribution,
             duration_secs: 0.0,
             key_histogram: Vec::new(),
+            data_bytes: 0,
         }
     }
 
     /// Sets the number of rows stored under each key.
     pub fn key_histogram(mut self, key_histogram: Vec<KeyFrequency>) -> Self {
         self.key_histogram = key_histogram;
+        self
+    }
+
+    /// Sets the size of the inserted rows.
+    pub fn data_bytes(mut self, data_bytes: u64) -> Self {
+        self.data_bytes = data_bytes;
         self
     }
 
@@ -100,6 +108,17 @@ impl ShardingReport {
 pub struct ReshardingReport {
     pub shards: u64,
     pub duration_secs: f64,
+    pub moved_rows: u64,
+    pub moved_bytes: u64,
+    pub shard_sizes: Vec<ShardSize>,
+}
+
+/// Size of the rows of a single shard around the resharding.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ShardSize {
+    pub shard: String,
+    pub sharding_bytes: u64,
+    pub resharding_bytes: u64,
 }
 
 impl ReshardingReport {
@@ -108,7 +127,32 @@ impl ReshardingReport {
         Self {
             shards: request.shards,
             duration_secs: 0.0,
+            moved_rows: 0,
+            moved_bytes: 0,
+            shard_sizes: Vec::new(),
         }
+    }
+
+    /// Sets the size of each shard. The shards missing from `sharding` were
+    /// added by the resharding, so they were empty.
+    pub fn shard_sizes(mut self, sharding: &[u64], resharding: &[u64]) -> Self {
+        self.shard_sizes = resharding
+            .iter()
+            .enumerate()
+            .map(|(index, &resharding_bytes)| ShardSize {
+                shard: format!("shard {index}"),
+                sharding_bytes: sharding.get(index).copied().unwrap_or(0),
+                resharding_bytes,
+            })
+            .collect();
+        self
+    }
+
+    /// Sets the number of rows moved between shards and their size.
+    pub fn moved(mut self, rows: u64, bytes: u64) -> Self {
+        self.moved_rows = rows;
+        self.moved_bytes = bytes;
+        self
     }
 
     /// Sets the time taken to move the rows.
@@ -145,6 +189,7 @@ mod tests {
                 distribution: Distribution::Uniform,
                 duration_secs: 1.234,
                 key_histogram: vec![KeyFrequency { key: 1, count: 3 }],
+                data_bytes: 6090,
             }),
             sharding: Some(ShardingReport {
                 strategy: ShardingAlgorithm::Hash,
@@ -154,6 +199,13 @@ mod tests {
             resharding: Some(ReshardingReport {
                 shards: 2,
                 duration_secs: 0.25,
+                moved_rows: 10,
+                moved_bytes: 2030,
+                shard_sizes: vec![ShardSize {
+                    shard: "shard 0".into(),
+                    sharding_bytes: 4060,
+                    resharding_bytes: 2030,
+                }],
             }),
         };
 
@@ -165,9 +217,18 @@ mod tests {
                     "distribution": "UNIFORM",
                     "duration_secs": 1.234,
                     "key_histogram": [{ "key": 1, "count": 3 }],
+                    "data_bytes": 6090,
                 },
                 "sharding": { "strategy": "HASH", "shards": 4, "duration_secs": 0.5 },
-                "resharding": { "shards": 2, "duration_secs": 0.25 },
+                "resharding": {
+                    "shards": 2,
+                    "duration_secs": 0.25,
+                    "moved_rows": 10,
+                    "moved_bytes": 2030,
+                    "shard_sizes": [
+                        { "shard": "shard 0", "sharding_bytes": 4060, "resharding_bytes": 2030 },
+                    ],
+                },
             })
         );
     }
@@ -192,6 +253,26 @@ mod tests {
         assert!(matches!(report.strategy, ShardingAlgorithm::Hash));
         assert_eq!(report.shards, 3);
         assert_eq!(report.duration_secs, 1.5);
+    }
+
+    #[test]
+    fn added_shards_are_empty_in_the_sharding() {
+        let request = ReshardRequest { shards: 1 };
+
+        let report = ReshardingReport::new(&request).shard_sizes(&[300], &[200, 100]);
+
+        let sizes: Vec<_> = report
+            .shard_sizes
+            .iter()
+            .map(|size| {
+                (
+                    size.shard.as_str(),
+                    size.sharding_bytes,
+                    size.resharding_bytes,
+                )
+            })
+            .collect();
+        assert_eq!(sizes, [("shard 0", 300, 200), ("shard 1", 0, 100)]);
     }
 
     #[test]
