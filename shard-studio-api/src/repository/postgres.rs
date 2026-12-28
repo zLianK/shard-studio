@@ -15,6 +15,9 @@ use tokio::time::sleep;
 /// Statement that opens the stream of a bulk load.
 const COPY_STATEMENT: &str = "COPY data_objects (id, text) FROM STDIN";
 
+/// Statement to compute the size of the rows in bytes.
+const DATA_BYTES_QUERY: &str = "SELECT COALESCE(SUM(octet_length(id::text) + octet_length(text) + 2), 0)::BIGINT FROM data_objects";
+
 /// Number of bytes buffered by a bulk load before they are sent to the database.
 const FLUSH_BYTES: usize = 256 * 1024;
 
@@ -83,6 +86,19 @@ impl PostgresRepository {
             .into_iter()
             .map(|(key, count)| KeyFrequency { key, count })
             .collect())
+    }
+
+    /// Returns the size of the stored rows, in bytes of the COPY text format,
+    /// the same measure as the rows sent by a bulk load.
+    pub async fn data_bytes(&self) -> AppResult<u64> {
+        let bytes: i64 = sqlx::query_scalar(DATA_BYTES_QUERY)
+            .fetch_one(&self.pool)
+            .await
+            .change_context(AppError::DatabaseError(
+                "failed to compute data size".into(),
+            ))?;
+
+        Ok(bytes as u64)
     }
 
     /// Returns up to `limit` rows after `after_row_id`.
@@ -188,12 +204,14 @@ impl BulkLoad {
     }
 
     /// Adds a data object, sending the buffered ones once there are enough.
-    pub async fn add(&mut self, object: DataObject) -> AppResult<()> {
-        self.buffer.extend_from_slice(&object.into_row());
+    /// Returns the number of bytes of its row.
+    pub async fn add(&mut self, object: DataObject) -> AppResult<u64> {
+        let row = object.into_row();
+        self.buffer.extend_from_slice(&row);
         if self.buffer.len() >= FLUSH_BYTES {
             self.flush().await?;
         }
-        Ok(())
+        Ok(row.len() as u64)
     }
 
     /// Sends the buffered data objects and commits the load.

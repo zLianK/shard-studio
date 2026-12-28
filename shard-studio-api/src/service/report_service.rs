@@ -108,6 +108,7 @@ mod tests {
             distribution: Distribution::Uniform,
             duration_secs: 1.0,
             key_histogram: vec![KeyFrequency { key: 1, count: 2 }],
+            data_bytes: 406,
         }
     }
 
