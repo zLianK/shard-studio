@@ -65,6 +65,13 @@ impl PostgresRepository {
             "failed to create data_objects table".into(),
         ))?;
 
+        sqlx::query("CREATE INDEX IF NOT EXISTS data_objects_id_idx ON data_objects (id)")
+            .execute(&self.pool)
+            .await
+            .change_context(AppError::DatabaseError(
+                "failed to create data_objects id index".into(),
+            ))?;
+
         Ok(())
     }
 
