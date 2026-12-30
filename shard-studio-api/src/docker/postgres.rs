@@ -6,6 +6,10 @@ use std::collections::HashMap;
 const POSTGRES_IMAGE: &str = "postgres:16-alpine";
 /// The port on which PostgreSQL is exposed within the container.
 const POSTGRES_PORT: u16 = 5432;
+/// 1 CPU limit for each container in nanoseconds.
+const NANO_CPUS: i64 = 1_000_000_000;
+/// 1GB of memory limit for each container.
+const MEMORY_BYTES: i64 = 1024 * 1024 * 1024;
 
 /// PostgreSQL docker container information and configuration.
 pub struct PostgresContainer {
@@ -77,6 +81,9 @@ fn postgres_create_container_body(port: u16) -> ContainerCreateBody {
         exposed_ports: Some(vec![container_port]),
         host_config: Some(HostConfig {
             port_bindings: Some(port_bindings),
+            nano_cpus: Some(NANO_CPUS),
+            memory: Some(MEMORY_BYTES),
+            memory_swap: Some(MEMORY_BYTES),
             ..Default::default()
         }),
         ..Default::default()
@@ -110,5 +117,13 @@ mod tests {
         let binding = bindings["5432/tcp"].as_ref().unwrap();
         assert_eq!(binding[0].host_port.as_deref(), Some("6543"));
         assert_eq!(body.image.as_deref(), Some(POSTGRES_IMAGE));
+    }
+
+    #[test]
+    fn container_body_limits_cpu_and_memory_without_swap() {
+        let host_config = postgres_create_container_body(6543).host_config.unwrap();
+        assert_eq!(host_config.nano_cpus, Some(NANO_CPUS));
+        assert_eq!(host_config.memory, Some(MEMORY_BYTES));
+        assert_eq!(host_config.memory_swap, Some(MEMORY_BYTES));
     }
 }
