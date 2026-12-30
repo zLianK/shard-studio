@@ -3,11 +3,11 @@ use crate::{
     model::{
         report_model::ReshardingReport, reshard_model::ReshardRequest, shard_model::ShardRequest,
     },
-    repository::postgres::{BulkDelete, PostgresRepository},
+    repository::{PostgresRepository, delete::BulkDelete},
     service::{
         cluster_service::ClusterService,
         report_service::ReportService,
-        shard_service::{BATCH_SIZE, begin_loads, build_strategy, commit_loads},
+        shard_service::{BATCH_SIZE, begin_writes, build_strategy, commit_writes},
     },
     sharding::strategy::ShardingStrategy,
 };
@@ -90,7 +90,7 @@ async fn redistribute_rows(
     previous: usize,
     strategy: &dyn ShardingStrategy,
 ) -> AppResult<Moved> {
-    let mut loads = begin_loads(shards).await?;
+    let mut writes = begin_writes(shards).await?;
     let mut deletes = begin_deletes(&shards[..previous]).await?;
 
     let mut moved = Moved::default();
@@ -107,7 +107,7 @@ async fn redistribute_rows(
             for (row_id, object) in batch {
                 let destination = strategy.shard_for(object.id);
                 if destination != current {
-                    moved.bytes += loads[destination].add(object).await?;
+                    moved.bytes += writes[destination].add(object).await?;
                     row_ids.push(row_id);
                 }
             }
@@ -116,7 +116,7 @@ async fn redistribute_rows(
         }
     }
 
-    commit_loads(loads).await?;
+    commit_writes(writes).await?;
     commit_deletes(deletes).await?;
     Ok(moved)
 }

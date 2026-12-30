@@ -9,7 +9,7 @@ use crate::{
     },
     error::{AppError, AppResult},
     model::seed_model::Distribution,
-    repository::postgres::PostgresRepository,
+    repository::PostgresRepository,
 };
 use error_stack::bail;
 use tokio::sync::Mutex;

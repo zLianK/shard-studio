@@ -4,7 +4,7 @@ use crate::{
         report_model::ShardingReport,
         shard_model::{ShardRequest, ShardingAlgorithm},
     },
-    repository::postgres::{BulkLoad, PostgresRepository},
+    repository::{PostgresRepository, write::BulkWrite},
     service::{cluster_service::ClusterService, report_service::ReportService},
     sharding::{
         consistent_hash::ConsistentHashStrategy, hash::HashStrategy, strategy::ShardingStrategy,
@@ -58,7 +58,7 @@ impl ShardService {
 }
 
 /// Reads every row of the main database, in batches, and writes each one
-/// to the shard chosen by the strategy. Each shard is loaded within a single
+/// to the shard chosen by the strategy. Each shard is written within a single
 /// transaction, committed only after every row was written. Returns the
 /// number of rows moved.
 async fn distribute_rows(
@@ -66,7 +66,7 @@ async fn distribute_rows(
     shards: &[PostgresRepository],
     strategy: &dyn ShardingStrategy,
 ) -> AppResult<u64> {
-    let mut loads = begin_loads(shards).await?;
+    let mut writes = begin_writes(shards).await?;
 
     let mut moved = 0;
     let mut last_row_id = 0;
@@ -79,28 +79,28 @@ async fn distribute_rows(
         moved += batch.len() as u64;
 
         for (_, object) in batch {
-            loads[strategy.shard_for(object.id)].add(object).await?;
+            writes[strategy.shard_for(object.id)].add(object).await?;
         }
     }
 
-    commit_loads(loads).await?;
+    commit_writes(writes).await?;
 
     Ok(moved)
 }
 
-/// Starts a bulk load into each shard.
-pub async fn begin_loads(shards: &[PostgresRepository]) -> AppResult<Vec<BulkLoad>> {
-    let mut loads = Vec::with_capacity(shards.len());
+/// Starts a bulk write into each shard.
+pub async fn begin_writes(shards: &[PostgresRepository]) -> AppResult<Vec<BulkWrite>> {
+    let mut writes = Vec::with_capacity(shards.len());
     for shard in shards {
-        loads.push(shard.bulk_load().await?);
+        writes.push(shard.bulk_write().await?);
     }
-    Ok(loads)
+    Ok(writes)
 }
 
-/// Commits the loads, one after the other.
-pub async fn commit_loads(loads: Vec<BulkLoad>) -> AppResult<()> {
-    for load in loads {
-        load.commit().await?;
+/// Commits the writes, one after the other.
+pub async fn commit_writes(writes: Vec<BulkWrite>) -> AppResult<()> {
+    for write in writes {
+        write.commit().await?;
     }
     Ok(())
 }
