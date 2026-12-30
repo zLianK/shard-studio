@@ -13,8 +13,8 @@ use crate::{
 use std::{sync::Arc, time::Instant};
 use tracing::info;
 
-/// Number of rows read from a database at a time.
-pub const BATCH_SIZE: i64 = 1000;
+/// Number of rows handled at a time while reading a database.
+pub const BATCH_SIZE: usize = 1000;
 
 /// Service responsible for handling sharding operations.
 #[derive(Debug, Clone)]
@@ -68,14 +68,13 @@ async fn distribute_rows(
 ) -> AppResult<u64> {
     let mut writes = begin_writes(shards).await?;
 
+    let mut rows = main.bulk_read().await?;
     let mut moved = 0;
-    let mut last_row_id = 0;
     loop {
-        let batch = main.fetch_batch(last_row_id, BATCH_SIZE).await?;
-        let Some((row_id, _)) = batch.last() else {
+        let batch = rows.next_batch(BATCH_SIZE).await?;
+        if batch.is_empty() {
             break;
-        };
-        last_row_id = *row_id;
+        }
         moved += batch.len() as u64;
 
         for (_, object) in batch {

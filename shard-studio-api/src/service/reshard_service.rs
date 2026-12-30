@@ -95,13 +95,12 @@ async fn redistribute_rows(
 
     let mut moved = Moved::default();
     for (current, (shard, delete)) in shards.iter().zip(&mut deletes).enumerate() {
-        let mut last_row_id = 0;
+        let mut rows = shard.bulk_read().await?;
         loop {
-            let batch = shard.fetch_batch(last_row_id, BATCH_SIZE).await?;
-            let Some((row_id, _)) = batch.last() else {
+            let batch = rows.next_batch(BATCH_SIZE).await?;
+            if batch.is_empty() {
                 break;
-            };
-            last_row_id = *row_id;
+            }
 
             let mut row_ids = Vec::new();
             for (row_id, object) in batch {

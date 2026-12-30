@@ -1,13 +1,14 @@
 pub mod delete;
+pub mod read;
 pub mod write;
 
 use crate::{
     error::{AppError, AppResult},
-    generator::DataObject,
     model::report_model::KeyFrequency,
 };
 use delete::BulkDelete;
 use error_stack::{IntoReport, ResultExt, bail};
+use read::BulkRead;
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use std::time::Duration;
 use tokio::time::sleep;
@@ -95,35 +96,9 @@ impl PostgresRepository {
         Ok(bytes as u64)
     }
 
-    /// Returns up to `limit` rows after `after_row_id`.
-    pub async fn fetch_batch(
-        &self,
-        after_row_id: i64,
-        limit: i64,
-    ) -> AppResult<Vec<(i64, DataObject)>> {
-        let rows: Vec<(i64, i64, String)> = sqlx::query_as(
-            "SELECT row_id, id, text FROM data_objects WHERE row_id > $1 ORDER BY row_id LIMIT $2",
-        )
-        .bind(after_row_id)
-        .bind(limit)
-        .fetch_all(&self.pool)
-        .await
-        .change_context(AppError::DatabaseError(
-            "failed to fetch data objects batch".into(),
-        ))?;
-
-        Ok(rows
-            .into_iter()
-            .map(|(row_id, id, text)| {
-                (
-                    row_id,
-                    DataObject {
-                        id: id as u64,
-                        text,
-                    },
-                )
-            })
-            .collect())
+    /// Starts a bulk read.
+    pub async fn bulk_read(&self) -> AppResult<BulkRead> {
+        BulkRead::begin(&self.pool).await
     }
 
     /// Starts a bulk delete.
