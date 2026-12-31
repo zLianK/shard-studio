@@ -3,11 +3,11 @@ use crate::{
     model::{
         report_model::ReshardingReport, reshard_model::ReshardRequest, shard_model::ShardRequest,
     },
-    repository::postgres::{BulkDelete, PostgresRepository},
+    repository::{PostgresRepository, delete::BulkDelete},
     service::{
         cluster_service::ClusterService,
         report_service::ReportService,
-        shard_service::{BATCH_SIZE, begin_loads, build_strategy, commit_loads},
+        shard_service::{BATCH_SIZE, begin_writes, build_strategy, commit_writes},
     },
     sharding::strategy::ShardingStrategy,
 };
@@ -48,6 +48,8 @@ impl ReshardService {
         );
 
         let sharding_sizes = shard_sizes(&shards[..sharding.shards as usize]).await?;
+
+        self.cluster_service.flush_to_disk().await?;
 
         let started = Instant::now();
         let moved = redistribute_rows(&shards, sharding.shards as usize, strategy.as_ref()).await?;
@@ -90,24 +92,23 @@ async fn redistribute_rows(
     previous: usize,
     strategy: &dyn ShardingStrategy,
 ) -> AppResult<Moved> {
-    let mut loads = begin_loads(shards).await?;
+    let mut writes = begin_writes(shards).await?;
     let mut deletes = begin_deletes(&shards[..previous]).await?;
 
     let mut moved = Moved::default();
     for (current, (shard, delete)) in shards.iter().zip(&mut deletes).enumerate() {
-        let mut last_row_id = 0;
+        let mut rows = shard.bulk_read().await?;
         loop {
-            let batch = shard.fetch_batch(last_row_id, BATCH_SIZE).await?;
-            let Some((row_id, _)) = batch.last() else {
+            let batch = rows.next_batch(BATCH_SIZE).await?;
+            if batch.is_empty() {
                 break;
-            };
-            last_row_id = *row_id;
+            }
 
             let mut row_ids = Vec::new();
             for (row_id, object) in batch {
                 let destination = strategy.shard_for(object.id);
                 if destination != current {
-                    moved.bytes += loads[destination].add(object).await?;
+                    moved.bytes += writes[destination].add(object).await?;
                     row_ids.push(row_id);
                 }
             }
@@ -116,7 +117,7 @@ async fn redistribute_rows(
         }
     }
 
-    commit_loads(loads).await?;
+    commit_writes(writes).await?;
     commit_deletes(deletes).await?;
     Ok(moved)
 }

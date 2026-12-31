@@ -8,7 +8,7 @@ use crate::{
         report_model::SeedingReport,
         seed_model::{Distribution, SeedRequest},
     },
-    repository::postgres::PostgresRepository,
+    repository::PostgresRepository,
     service::{cluster_service::ClusterService, report_service::ReportService},
 };
 use std::{sync::Arc, time::Instant};
@@ -37,6 +37,8 @@ impl SeedService {
             .start_main(request.distribution)
             .await?;
 
+        self.cluster_service.flush_to_disk().await?;
+
         let started = Instant::now();
         data_seeding(&repository, &request).await?;
         let elapsed = started.elapsed();
@@ -62,11 +64,11 @@ async fn data_seeding(repository: &PostgresRepository, request: &SeedRequest) ->
     };
 
     let mut generator = DataGenerator::new(strategy);
-    let mut load = repository.bulk_load().await?;
+    let mut write = repository.bulk_write().await?;
     for _ in 0..n {
-        load.add(generator.generate()).await?;
+        write.add(generator.generate()).await?;
     }
-    load.commit().await?;
+    write.commit().await?;
 
     info!("Seeded {} data objects into PostgreSQL", n);
     Ok(())
