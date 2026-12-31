@@ -53,7 +53,7 @@ impl PostgresRepository {
     /// Creates the table used to store generated data objects.
     pub async fn create_table(&self) -> AppResult<()> {
         sqlx::query(
-            "CREATE TABLE IF NOT EXISTS data_objects (\
+            "CREATE UNLOGGED TABLE IF NOT EXISTS data_objects (\
                 row_id BIGSERIAL PRIMARY KEY, \
                 id BIGINT NOT NULL, \
                 text CHAR(200) NOT NULL\
