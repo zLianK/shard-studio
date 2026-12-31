@@ -49,6 +49,8 @@ impl ReshardService {
 
         let sharding_sizes = shard_sizes(&shards[..sharding.shards as usize]).await?;
 
+        self.cluster_service.flush_to_disk().await?;
+
         let started = Instant::now();
         let moved = redistribute_rows(&shards, sharding.shards as usize, strategy.as_ref()).await?;
         let elapsed = started.elapsed();

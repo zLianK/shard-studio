@@ -37,6 +37,8 @@ impl SeedService {
             .start_main(request.distribution)
             .await?;
 
+        self.cluster_service.flush_to_disk().await?;
+
         let started = Instant::now();
         data_seeding(&repository, &request).await?;
         let elapsed = started.elapsed();

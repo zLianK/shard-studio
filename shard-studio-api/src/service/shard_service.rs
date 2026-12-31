@@ -45,6 +45,8 @@ impl ShardService {
             request.strategy, request.shards
         );
 
+        self.cluster_service.flush_to_disk().await?;
+
         let started = Instant::now();
         let moved = distribute_rows(&main, &shards, strategy.as_ref()).await?;
         let elapsed = started.elapsed();

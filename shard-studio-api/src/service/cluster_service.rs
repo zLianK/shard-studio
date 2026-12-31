@@ -86,6 +86,15 @@ impl ClusterService {
         append_shards(&mut cluster, count).await
     }
 
+    /// Writes the pending data of every running database to the disk.
+    pub async fn flush_to_disk(&self) -> AppResult<()> {
+        let cluster = self.cluster.lock().await;
+        for repository in cluster.main.iter().chain(&cluster.shards) {
+            repository.flush_to_disk().await?;
+        }
+        Ok(())
+    }
+
     /// Closes the connections to every database, forgets them and
     /// removes the database containers.
     pub async fn reset(&self) -> AppResult<()> {

@@ -75,6 +75,18 @@ impl PostgresRepository {
         Ok(())
     }
 
+    /// Writes the data cached by the operating system to the disk.
+    pub async fn flush_to_disk(&self) -> AppResult<()> {
+        sqlx::query("COPY (SELECT WHERE false) TO PROGRAM 'sync'")
+            .execute(&self.pool)
+            .await
+            .change_context(AppError::DatabaseError(
+                "failed to flush the database to the disk".into(),
+            ))?;
+
+        Ok(())
+    }
+
     /// Returns the frequency histogram of the keys, ordered by key.
     pub async fn key_histogram(&self) -> AppResult<Vec<KeyFrequency>> {
         let rows: Vec<(i64, i64)> =
